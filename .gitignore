@@ -1,0 +1,5 @@
+# Built or downloaded by setup.ps1
+*.exe
+*.dll
+model/
+download/
