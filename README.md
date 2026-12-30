@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File setup.ps1 -StartWithWindows
 
 This downloads the speech engine and model (about 500 MB), checks both files, builds `Sayso.exe` with the compiler that comes with Windows, and starts it. Leave out `-StartWithWindows` if you don't want it to start by itself.
 
-To remove Sayso, right-click its tray icon, choose **Quit**, and delete the folder. If you used `-StartWithWindows`, also run:
+To remove Sayso, right-click its tray icon, choose **Quit**, and delete the folder and the Sayso entry in the Start menu. If you used `-StartWithWindows`, also run:
 
 ```powershell
 Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run Sayso
@@ -38,7 +38,7 @@ Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run Sayso
 - After 30 seconds without words, Sayso stops listening. Your words wait in the island until you press Ctrl+Space.
 - The same happens if there is no text box to type in or the microphone is unplugged, so your words aren't lost.
 - "Um" and "uh" are left out, and spaces and capitals are fitted to the text around the cursor. Your other words stay as you said them.
-- Click the tray icon to choose a microphone, with a live level next to it, or to turn **Start with Windows** on or off. If the chosen microphone isn't connected, Sayso uses the Windows default.
+- Click the tray icon, or open Sayso from the Start menu, to choose a microphone, with a live level next to it, or to turn **Start with Windows** on or off. If the chosen microphone isn't connected, Sayso uses the Windows default.
 
 ## How well it works
 

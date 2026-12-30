@@ -21,6 +21,8 @@ public sealed class App : Form
 
     public static Func<IMic> OpenMic = delegate { return new Mic(); };
 
+    static readonly int OpenPanel = RegisterWindowMessage("Sayso.OpenPanel");
+
     readonly Wave wave = new Wave();
     readonly Panel panel = new Panel();
     readonly NotifyIcon tray = new NotifyIcon();
@@ -57,7 +59,13 @@ public sealed class App : Form
         bool first;
         using (new Mutex(true, "Sayso.CtrlSpace", out first))
         {
-            if (!first) return;
+            if (!first)
+            {
+                // Already running, for example started again from the Start menu.
+                AllowSetForegroundWindow(-1);
+                PostMessage(new IntPtr(0xFFFF), OpenPanel, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
             Application.EnableVisualStyles();
             var app = new App();
             if (app.Handle != IntPtr.Zero && app.Ready()) Application.Run();
@@ -95,6 +103,7 @@ public sealed class App : Form
             if ((int)m.WParam == 1) Toggle();
             else Cancel();
         }
+        else if (m.Msg == OpenPanel && latest == null && !panel.Visible) panel.Open();
         base.WndProc(ref m);
     }
 
@@ -325,5 +334,8 @@ public sealed class App : Form
 
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr w, int id, int mods, int vk);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr w, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr w, int msg, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
     [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr process);
 }

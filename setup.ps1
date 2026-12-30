@@ -46,6 +46,13 @@ if (-not (Test-Path "$here\model\tokens.txt")) {
 if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 if (Test-Path "$here\download") { Remove-Item "$here\download" -Recurse -Force }
 
+# The Start menu entry is what makes Windows search find Sayso.
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\Sayso.lnk")
+$link.TargetPath = "$here\Sayso.exe"
+$link.WorkingDirectory = $here
+$link.Description = 'Dictation: press Ctrl+Space and talk'
+$link.Save()
+
 if ($StartWithWindows) {
     Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' Sayso "`"$here\Sayso.exe`""
 }
