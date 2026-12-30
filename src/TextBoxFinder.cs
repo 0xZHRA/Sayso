@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-public enum Target { Fine, Doubtful, None }
+public enum Target { Fine, Doubtful, None, Admin }
 
 public sealed class Place
 {
@@ -35,7 +35,33 @@ public static class TextBoxFinder
         string c = KeyTyper.ClassOf(front);
         // The desktop, the taskbar, or nothing at all.
         if (front == IntPtr.Zero || c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd") return new Place { Target = Target.None };
+        if (OutOfReach(front)) return new Place { Target = Target.Admin };
         return Look(IntPtr.Zero, ms);
+    }
+
+    // Windows silently drops what Sayso types into an app with higher rights than its own.
+    public static bool OutOfReach(IntPtr window)
+    {
+        int id;
+        GetWindowThreadProcessId(window, out id);
+        IntPtr process = OpenProcess(0x1000, false, id);                             // may only ask about it
+        if (process == IntPtr.Zero) return false;
+        try { return Rights(process) > Rights(GetCurrentProcess()); }
+        finally { CloseHandle(process); }
+    }
+
+    // The integrity level: 0x2000 for normal apps, 0x3000 as administrator, 0 if unknown.
+    static int Rights(IntPtr process)
+    {
+        IntPtr token, label = Marshal.AllocHGlobal(128);
+        int size;
+        if (!OpenProcessToken(process, 8, out token)) token = IntPtr.Zero;
+        try
+        {
+            if (token == IntPtr.Zero || !GetTokenInformation(token, 25, label, 128, out size)) return 0;
+            return Marshal.ReadInt32(GetSidSubAuthority(Marshal.ReadIntPtr(label), 0));
+        }
+        finally { Marshal.FreeHGlobal(label); if (token != IntPtr.Zero) CloseHandle(token); }
     }
 
     // box: a window handle, or zero for whatever has the focus.
@@ -188,4 +214,11 @@ public static class TextBoxFinder
     [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern IntPtr GetSelection(IntPtr w, int msg, out int from, out int to, int flags, int ms, out IntPtr result);
     [DllImport("oleaut32.dll")] static extern int VariantClear(IntPtr v);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr w, out int process);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int id);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr process, int access, out IntPtr token);
+    [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr token, int what, IntPtr buffer, int size, out int used);
+    [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, int index);
 }

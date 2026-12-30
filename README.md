@@ -22,6 +22,8 @@ powershell -ExecutionPolicy Bypass -File setup.ps1 -StartWithWindows
 
 This downloads the speech engine and model (about 500 MB), checks both files, builds `Sayso.exe` with the compiler that comes with Windows, and starts it. Leave out `-StartWithWindows` if you don't want it to start by itself.
 
+To update, download the new version over the same folder and run `setup.ps1` again. Your microphone and startup choices are kept, and if the build fails the old version stays.
+
 To remove Sayso, right-click its tray icon, choose **Quit**, and delete the folder and the Sayso entry in the Start menu. If you used `-StartWithWindows`, also run:
 
 ```powershell
@@ -34,6 +36,7 @@ Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run Sayso
 |---|---|
 | **Ctrl+Space** | Start talking. Press again to insert the text. |
 | **Esc** | Cancel. Ctrl+Space within 5 seconds brings the words back. |
+| **Ctrl+Alt+V** | Insert the last text again, for when it went to the wrong place. It is kept in memory only, until Sayso quits. |
 
 - After 30 seconds without words, Sayso stops listening. Your words wait in the island until you press Ctrl+Space.
 - The same happens if there is no text box to type in or the microphone is unplugged, so your words aren't lost.
@@ -50,12 +53,14 @@ Measured on a laptop with an Intel Core i7-12700H, using recorded audiobook spee
 | Delay until a spoken word shows up, typical | 0.1 s |
 | From the last key press to the inserted text | 0.7 to 1.1 s |
 
-Tested in standard Windows text boxes, Microsoft Edge and Microsoft Word.
+Tested in Notepad, Microsoft Word, Microsoft Edge, Brave and the Claude app.
 
 **Good to know**
 
 - Standard Windows text boxes get the whole text at once. Browsers and most modern apps only accept it as very fast key presses, roughly 0.1 to 0.2 seconds per 100 letters.
-- Windows doesn't let Sayso type into apps that run as administrator.
+- Windows doesn't let Sayso type into apps that run as administrator. Sayso notices, and keeps your words in the island so you can put them somewhere else.
+- Ctrl+Alt+V is also Paste Special in Word, Excel and PowerPoint, and types @ or another character on a few keyboard layouts, such as Hungarian and Czech. Sayso takes it over while it runs. If another app already has it, Sayso works without it.
+- Windows needs about 0.2 seconds to open the microphone. It is on by the time the island appears, so start talking when you see it.
 - The speech model sometimes leaves out a full stop or comma.
 - The processor is busy while Sayso listens, and idle otherwise.
 
@@ -76,9 +81,11 @@ Plain C# for the .NET Framework that comes with Windows, with no other libraries
 | [TextFix.cs](src/TextFix.cs) | Spaces, capitals, "um" and "uh" |
 | [KeyTyper.cs](src/KeyTyper.cs) | Puts the text in |
 
+`tests\test.ps1` checks the text clean-up. GitHub builds Sayso and runs it on every change. `pack.ps1` makes `Sayso.zip`, a ready-made download that needs no PowerShell window.
+
 ## Credits and licences
 
-Sayso's own code is under the [MIT licence](LICENSE). The setup script downloads these separately, under their own terms:
+Sayso's own code is under the [MIT licence](LICENSE). The setup script downloads these separately, under their own terms (see [licences](licences)):
 
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), the speech engine (Apache 2.0), which includes [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT)
 - [Parakeet unified 0.6B](https://huggingface.co/nvidia/parakeet-unified-en-0.6b) by NVIDIA, the speech model ([NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/))

@@ -1,4 +1,5 @@
 # Gets everything Sayso needs and builds it. Nothing is installed: it all stays in this folder.
+# Run it again to update: the microphone and startup choices are kept.
 #   powershell -ExecutionPolicy Bypass -File setup.ps1
 #   powershell -ExecutionPolicy Bypass -File setup.ps1 -StartWithWindows
 param([switch]$StartWithWindows)
@@ -42,19 +43,66 @@ if (-not (Test-Path "$here\model\tokens.txt")) {
     }
 }
 
-& "$here\build.ps1"
-if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
+$exe = "$here\Sayso.exe"
+$old = "$here\Sayso.old.exe"
+$new = "$here\new\Sayso.exe"
+
+function Get-Running { Get-Process Sayso -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
+
+function Stop-Running {
+    foreach ($p in Get-Running) {
+        Stop-Process $p -Force
+        if (-not $p.WaitForExit(10000)) { throw 'Sayso did not stop.' }
+    }
+}
+
+# Starts Sayso and watches it for a moment, in case it cannot run.
+function Start-Sayso {
+    $p = Start-Process $exe -WorkingDirectory $here -PassThru
+    $null = $p.Handle       # without this the exit code is lost
+    if ($p.WaitForExit(3000)) {
+        if ($p.ExitCode -ne 0) { throw "Sayso stopped right after it started (code $($p.ExitCode))." }
+        Write-Warning 'Another Sayso is already running. Quit it from its tray icon, then open Sayso from the Start menu.'
+    }
+}
+
+# The ready-made download has no source: its Sayso.exe is used as it is.
+if (Test-Path "$here\src") {
+    # The old version keeps running until the new one is built.
+    New-Item -ItemType Directory -Force "$here\new" | Out-Null
+    & "$here\build.ps1" -Out $new
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item "$here\new" -Recurse -Force
+        throw 'The build failed. Your present Sayso was not changed.'
+    }
+    $wasRunning = [bool](Get-Running)
+    $moved = $false
+    try {
+        Stop-Running
+        if (Test-Path $exe) { Move-Item $exe $old -Force; $moved = $true }
+        Move-Item $new $exe
+        Start-Sayso
+    }
+    catch {
+        $problem = $_
+        if ($moved) { Move-Item $old $exe -Force }
+        if ($wasRunning -and -not (Get-Running)) { Start-Process $exe -WorkingDirectory $here }
+        throw "The new version did not start, so nothing was changed. $problem"
+    }
+    finally { Remove-Item "$here\new" -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($moved) { Remove-Item $old -Force -ErrorAction SilentlyContinue }
+}
+elseif (-not (Get-Running)) { Start-Sayso }
 if (Test-Path "$here\download") { Remove-Item "$here\download" -Recurse -Force }
 
 # The Start menu entry is what makes Windows search find Sayso.
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\Sayso.lnk")
-$link.TargetPath = "$here\Sayso.exe"
+$link.TargetPath = $exe
 $link.WorkingDirectory = $here
 $link.Description = 'Dictation: press Ctrl+Space and talk'
 $link.Save()
 
 if ($StartWithWindows) {
-    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' Sayso "`"$here\Sayso.exe`""
+    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' Sayso "`"$exe`""
 }
-Start-Process "$here\Sayso.exe"
 Write-Host 'Sayso is running. Click into a text box, press Ctrl+Space and talk.'

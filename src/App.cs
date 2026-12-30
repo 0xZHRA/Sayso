@@ -1,4 +1,5 @@
 // Sayso: press Ctrl+Space, talk, press Ctrl+Space again. Esc cancels.
+// Ctrl+Alt+V puts the last text in once more.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -18,6 +19,7 @@ public sealed class App : Form
     const int DeafMs = 5 * 1000;                // nothing at all from the microphone: say so
     const int UndoMs = 5 * 1000;                // how long a cancelled dictation can come back
     const string HowToInsert = "Ctrl+Space to insert";
+    const string AdminApp = "Can't type into an admin app. Click another, then Ctrl+Space";
 
     public static Func<IMic> OpenMic = delegate { return new Mic(); };
 
@@ -35,6 +37,7 @@ public sealed class App : Form
     Dictation latest;                           // null when nothing runs
     string waiting;                             // finished words that are not inserted yet
     string cancelled;                           // words that Ctrl+Space can still bring back
+    volatile string last;                       // the last text that went in, only ever in memory
     bool inserting;                             // waiting words are on their way
 
     enum Then { Insert, Keep, Drop }
@@ -49,6 +52,7 @@ public sealed class App : Form
         public volatile Then Then = Then.Insert;
         public volatile string Heard = "";      // the words so far
         public string Left = "";                // words that could not be inserted
+        public string Hint = HowToInsert;       // shown under them
         public long LastWord, LastAudio;
         public float Loudest;
     }
@@ -80,6 +84,7 @@ public sealed class App : Form
             MessageBox.Show("Ctrl+Space is already used by another app. Close that app and start Sayso again.", "Sayso");
             return false;
         }
+        RegisterHotKey(Handle, 3, 0x4000 | 3, 0x56);        // Ctrl+Alt+V. If another app has it, Sayso does without
         using (var ico = Assembly.GetExecutingAssembly().GetManifestResourceStream("sayso.ico")) tray.Icon = new Icon(ico, SystemInformation.SmallIconSize);
         tray.Text = "Sayso: press Ctrl+Space and talk";
         tray.ContextMenu = new ContextMenu(new[] { new MenuItem("Quit", delegate { Application.Exit(); }) });
@@ -101,6 +106,7 @@ public sealed class App : Form
         if (m.Msg == 0x312)
         {
             if ((int)m.WParam == 1) Toggle();
+            else if ((int)m.WParam == 3) Again();
             else Cancel();
         }
         else if (m.Msg == OpenPanel && latest == null && !panel.Visible) panel.Open();
@@ -128,11 +134,20 @@ public sealed class App : Form
         else if (cancelled != null)
         {
             close.Stop();
-            Keep(cancelled);
+            Keep(cancelled, HowToInsert);
             cancelled = null;
         }
         else if (waiting != null) InsertWaiting();
         else Begin();
+    }
+
+    // Puts the last text in again, for when it went to the wrong place. Words that
+    // still wait in the island are the last ones, so those go in first.
+    void Again()
+    {
+        if (latest != null || inserting || cancelled != null) return;
+        if (waiting == null) waiting = last;
+        if (waiting != null) InsertWaiting();
     }
 
     void Cancel()
@@ -242,8 +257,9 @@ public sealed class App : Form
             var place = TextBoxFinder.Look(300);
             if (d.Then == Then.Insert)          // Esc may have come in the meantime
             {
-                if (place.Target == Target.Fine) { KeyTyper.Put(TextFix.Fit(text, place.Before, place.After)); d.Left = ""; }
+                if (place.Target == Target.Fine) { KeyTyper.Put(TextFix.Fit(text, place.Before, place.After)); last = text; d.Left = ""; }
                 else d.Then = Then.Keep;
+                if (place.Target == Target.Admin) d.Hint = AdminApp;
             }
         }
         Post(delegate { Done(d, failed); });
@@ -260,15 +276,17 @@ public sealed class App : Form
             if (failed) Say("Something went wrong", "Please try again", 4000);
             else Shut();
         }
-        else if (d.Then == Then.Keep) Keep(d.Left);
+        else if (d.Then == Then.Keep) Keep(d.Left, d.Hint);
         else if (close.Enabled) cancelled = d.Left;     // Drop, and there is still time to undo
     }
 
     // The words stay in the island until Ctrl+Space inserts them.
-    void Keep(string text)
+    void Keep(string text, string below)
     {
+        close.Stop();
+        if (!wave.Visible) wave.Begin(Rectangle.Empty);
         waiting = text;
-        wave.Stay(text, HowToInsert);
+        wave.Stay(text, below);
         Esc(true);
     }
 
@@ -282,13 +300,13 @@ public sealed class App : Form
             KeyTyper.WaitForKeys();
             var place = TextBoxFinder.Look(300);
             // Pressed a second time, so a doubtful box gets the text as well.
-            if (place.Target != Target.None) KeyTyper.Put(TextFix.Fit(text, place.Before, place.After));
+            bool can = place.Target != Target.None && place.Target != Target.Admin;
+            if (can) { KeyTyper.Put(TextFix.Fit(text, place.Before, place.After)); last = text; }
             Post(delegate
             {
                 inserting = false;
-                if (place.Target != Target.None) { Shut(); return; }
-                waiting = text;
-                wave.Stay(text, "Click a text box, then Ctrl+Space");
+                if (can) Shut();
+                else Keep(text, place.Target == Target.Admin ? AdminApp : "Click a text box, then Ctrl+Space");
             });
         });
     }

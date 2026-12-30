@@ -1,0 +1,18 @@
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License
+
+That is the speech model in the model folder: Parakeet unified 0.6B by NVIDIA,
+https://huggingface.co/nvidia/parakeet-unified-en-0.6b
+The agreement is in NVIDIA-Open-Model-License.pdf.
+The files are not NVIDIA's originals. The sherpa-onnx project converted them to
+ONNX with 8-bit numbers, and they are included here as it published them
+(sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming).
+
+The speech engine, unchanged as published by the sherpa-onnx project:
+  sherpa-onnx-c-api.dll   Apache License 2.0, see Apache-2.0.txt and
+                          sherpa-onnx-libraries.txt
+  onnxruntime.dll, onnxruntime_providers_shared.dll
+                          MIT, Copyright (c) Microsoft Corporation, see
+                          onnxruntime-LICENSE.txt and
+                          onnxruntime-ThirdPartyNotices.txt
+
+Sayso itself is under the MIT licence, see LICENSE in the folder above.
