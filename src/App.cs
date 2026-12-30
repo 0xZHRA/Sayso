@@ -22,6 +22,7 @@ public sealed class App : Form
     public static Func<IMic> OpenMic = delegate { return new Mic(); };
 
     readonly Wave wave = new Wave();
+    readonly Panel panel = new Panel();
     readonly NotifyIcon tray = new NotifyIcon();
     readonly System.Windows.Forms.Timer rest = new System.Windows.Forms.Timer { Interval = RestAfterMs };
     readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer { Interval = 500 };
@@ -74,6 +75,11 @@ public sealed class App : Form
         using (var ico = Assembly.GetExecutingAssembly().GetManifestResourceStream("sayso.ico")) tray.Icon = new Icon(ico, SystemInformation.SmallIconSize);
         tray.Text = "Sayso: press Ctrl+Space and talk";
         tray.ContextMenu = new ContextMenu(new[] { new MenuItem("Quit", delegate { Application.Exit(); }) });
+        tray.MouseUp += delegate(object o, MouseEventArgs e)
+        {
+            // Not while talking, and not if this same click has just closed it.
+            if (e.Button == MouseButtons.Left && latest == null && (DateTime.UtcNow - panel.ClosedAt).TotalMilliseconds > 300) panel.Open();
+        };
         tray.Visible = true;
         rest.Tick += delegate { rest.Stop(); Rest(); };
         watch.Tick += delegate { Watch(); };
@@ -143,6 +149,7 @@ public sealed class App : Form
 
     void Begin()
     {
+        panel.Shut();
         var box = TextBoxFinder.Start();        // looks while the microphone opens
         close.Stop();
         var d = new Dictation();

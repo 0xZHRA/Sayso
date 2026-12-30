@@ -3,3 +3,6 @@
 *.dll
 model/
 download/
+
+# Which microphone was chosen on this computer
+microphone.txt

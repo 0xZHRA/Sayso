@@ -7,7 +7,7 @@ Press **Ctrl+Space** and talk. Your words slide through a small island above the
 
 - **Private.** Speech is recognised on your own computer. Nothing is recorded to disk or sent anywhere.
 - **Leaves your clipboard alone.** It is never used, so your clipboard history stays as it was.
-- **Minimal.** No settings, no account, no window. English only.
+- **Minimal.** No account, no main window, and only two settings. English only.
 
 ## Install
 
@@ -38,6 +38,7 @@ Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run Sayso
 - After 30 seconds without words, Sayso stops listening. Your words wait in the island until you press Ctrl+Space.
 - The same happens if there is no text box to type in or the microphone is unplugged, so your words aren't lost.
 - "Um" and "uh" are left out, and spaces and capitals are fitted to the text around the cursor. Your other words stay as you said them.
+- Click the tray icon to choose a microphone, with a live level next to it, or to turn **Start with Windows** on or off. If the chosen microphone isn't connected, Sayso uses the Windows default.
 
 ## How well it works
 
@@ -67,7 +68,9 @@ Plain C# for the .NET Framework that comes with Windows, with no other libraries
 | [App.cs](src/App.cs) | Keys, and what happens when |
 | [Session.cs](src/Session.cs) | Turns a stream of audio into text while you talk |
 | [Asr.cs](src/Asr.cs) | Talks to the speech engine |
-| [Mic.cs](src/Mic.cs) | Microphone |
+| [Mic.cs](src/Mic.cs) | Microphones |
+| [Panel.cs](src/Panel.cs) | The small panel above the tray icon |
+| [Settings.cs](src/Settings.cs) | Remembers the microphone and the startup choice |
 | [Wave.cs](src/Wave.cs) | The island and the voice string |
 | [TextBoxFinder.cs](src/TextBoxFinder.cs) | Finds the text box and the text around the cursor |
 | [TextFix.cs](src/TextFix.cs) | Spaces, capitals, "um" and "uh" |
